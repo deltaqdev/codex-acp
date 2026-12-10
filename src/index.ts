@@ -77,10 +77,13 @@ function startAcpServer() {
     const supervisor = new CodexAppServerSupervisor(codexProcessState);
     codexProcessState.supervisor = supervisor;
 
-    process.stdin.on("close", () => {
+    const shutdown = () => {
         // Ends the stdin of the app-server, sends SIGTERM if it is still running 2 s later, and never restarts it.
         supervisor.shutdown();
-    });
+    };
+    // Deno's stdin emits end without close when the ACP client exits.
+    process.stdin.once("end", shutdown);
+    process.stdin.once("close", shutdown);
 
     const acpJsonStream = createJsonStream(process.stdin, process.stdout);
 
