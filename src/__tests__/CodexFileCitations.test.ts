@@ -25,6 +25,14 @@ describe("renderFileCitations", () => {
         ].join("\n"));
     });
 
+    it("preserves follow-up prompts containing file directives across chunks", () => {
+        const suggestion = String.raw`:codex-followup[Inspect]{prompt="Read :codex-file-citation{path=\"src/parser.rs\"}"}`;
+        const citation = ":codex-file-citation{path=src/parser.rs:42}";
+        const stream = new FileCitationStream(cwd);
+        const text = Array.from(`${suggestion} ${citation}`, chunk => stream.push(chunk)).join("") + stream.flush();
+        expect(text).toBe(`${suggestion} [src/parser.rs:42](/repo/src/parser.rs:42)`);
+    });
+
     it("keeps directives in code, escaped or without a path as written", () => {
         const citation = ':codex-file-citation{path="a.txt"}';
         for (const text of [

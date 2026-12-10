@@ -7,6 +7,7 @@ import {isRecord} from "./permissions/json";
 import {PermissionLifecycleContext} from "./permissions/lifecycle";
 import {CodexElicitationHandler} from "./CodexElicitationHandler";
 import {renderFileCitations} from "./CodexFileCitations";
+import {renderMemoryCitations} from "./CodexMemoryCitations";
 import {type CodexAuthRequest, getCodexAuthMethods, getCodexAuthMethodsV2, isCodexAuthRequest} from "./CodexAuthMethod";
 import {clientSupportsUrlElicitation} from "./ElicitationCapabilities";
 import type {ProviderStartupConfig} from "./CodexConfigOverride";
@@ -4168,7 +4169,7 @@ export class CodexAcpServer {
                 return [{
                     sessionUpdate: "agent_message_chunk",
                     messageId: item.id,
-                    content: { type: "text", text: renderFileCitations(item.text, sessionState.cwd) },
+                    content: { type: "text", text: renderFileCitations(item.text, sessionState.cwd) + renderMemoryCitations(item.memoryCitation) },
                     ...(meta ? { _meta: meta } : {}),
                 }];
             }

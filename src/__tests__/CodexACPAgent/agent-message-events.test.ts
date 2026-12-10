@@ -124,6 +124,40 @@ describe("CodexEventHandler - agent message events", () => {
         );
     });
 
+    it("appends memory sources once to the completed streaming message", async () => {
+        const notifications: ServerNotification[] = [
+            {
+                method: "item/agentMessage/delta",
+                params: {threadId: sessionId, turnId: "turn-1", itemId: "final-message", delta: "Updated the parser."},
+            },
+            {
+                method: "item/completed",
+                params: {
+                    threadId: sessionId,
+                    turnId: "turn-1",
+                    completedAtMs: 10,
+                    item: {
+                        type: "agentMessage",
+                        id: "final-message",
+                        text: "Updated the parser.",
+                        phase: "final_answer",
+                        memoryCitation: {
+                            entries: [{path: "MEMORY.md", lineStart: 10, lineEnd: 12, note: "parser context"}],
+                            threadIds: [],
+                        },
+                        delivery: null,
+                        questions: null,
+                    },
+                },
+            },
+        ];
+        await setupPromptAndSendNotifications(mockFixture, sessionId, sessionState, notifications);
+        const dump = mockFixture.getAcpConnectionDump([]);
+        expect(dump.match(/Updated the parser/g)).toHaveLength(1);
+        expect(dump.match(/Read memory/g)).toHaveLength(1);
+        expect(dump).toContain("parser context");
+    });
+
     it("sends an agent message that arrives whole, without deltas", async () => {
         const item = {
             type: "agentMessage" as const,

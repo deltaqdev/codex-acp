@@ -41,6 +41,7 @@ import {CompactionReporter} from "./tool-calls/reporters/CompactionReporter";
 import {DynamicToolReporter} from "./tool-calls/reporters/DynamicToolReporter";
 import {FileChangeReporter} from "./tool-calls/reporters/FileChangeReporter";
 import {FileCitationStream, renderFileCitations} from "./CodexFileCitations";
+import {renderMemoryCitations} from "./CodexMemoryCitations";
 import {CodexItemStreamState} from "./CodexItemStreamState";
 import {PLAIN_TOOL_CALL_ITEM_TYPES} from "./CodexSessionToolCalls";
 import {ImageGenerationReporter} from "./tool-calls/reporters/ImageGenerationReporter";
@@ -834,7 +835,7 @@ export class CodexEventHandler {
         const citations = streams.agentMessageCitations.get(item.id);
         streams.agentMessageCitations.delete(item.id);
         const text = citations ? citations.flush() : renderFileCitations(item.text, this.sessionState.cwd);
-        return this.createAgentMessageText(text, item.id, threadId);
+        return this.createAgentMessageText(text + renderMemoryCitations(item.memoryCitation), item.id, threadId);
     }
 
     private createAgentMessageText(text: string, itemId: string, threadId: string): UpdateSessionEvent | null {

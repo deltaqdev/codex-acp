@@ -67,6 +67,15 @@ export class FileCitationStream {
                 continue;
             }
 
+            if (char === ":" && this.codeRun === 0 && before !== ":" && before !== "\\") {
+                const followup = parseFollowup(text, index);
+                if (followup === "partial") break;
+                if (followup !== null) {
+                    output += text.slice(index, followup.end);
+                    index = followup.end;
+                    continue;
+                }
+            }
             output += char;
             index++;
         }
@@ -100,11 +109,23 @@ export function renderFileCitations(text: string, cwd: string): string {
  *
  * This reimplements `parse_assistant_directive_with_budget` from Codex's `codex-rs/tui/src/assistant_directives.rs`,
  * including the literal-then-backslash quoting that Codex uses for citations. It differs only where this adapter
- * needs it: it parses citations alone (no other directives or `[label]`s), reports `"partial"` for streaming,
- * and limits a directive's length instead of sharing a scan budget across attempts.
+ * needs it: it reports `"partial"` for streaming and limits each directive's length.
  */
 function parseCitation(text: string, start: number): Citation | "partial" | null {
     return parseCitationWith(text, start, false) ?? parseCitationWith(text, start, true);
+}
+
+/** Keep a follow-up prompt verbatim even when it mentions a file directive. */
+function parseFollowup(text: string, start: number): Citation | "partial" | null {
+    const prefix = ":codex-followup[";
+    const rest = text.slice(start, start + MAX_CITATION_LENGTH);
+    if (prefix.startsWith(rest)) return "partial";
+    if (!rest.startsWith(prefix)) return null;
+    const labelEnd = rest.indexOf("]{", prefix.length);
+    if (labelEnd === -1) {
+        return rest.includes("\n") || rest.length === MAX_CITATION_LENGTH ? null : "partial";
+    }
+    return parseAttributes(text, start + labelEnd + 2, start + MAX_CITATION_LENGTH, "prompt", true);
 }
 
 /**
@@ -127,6 +148,18 @@ function parseCitationWith(text: string, start: number, backslashEscapesQuote: b
         index++;
     }
 
+    return parseAttributes(text, index, start + MAX_CITATION_LENGTH, "path", backslashEscapesQuote);
+}
+
+function parseAttributes(
+    text: string,
+    index: number,
+    budgetEnd: number,
+    attribute: string,
+    backslashEscapesQuote: boolean,
+): Citation | "partial" | null {
+    const limit = Math.min(text.length, budgetEnd);
+    const ended = () => limit === text.length ? "partial" : null;
     const keys = new Set<string>();
     let citedPath = "";
     while (true) {
@@ -170,7 +203,7 @@ function parseCitationWith(text: string, start: number, backslashEscapesQuote: b
             if (index === valueStart) return null;
             value = text.slice(valueStart, index);
         }
-        if (key === "path") citedPath = value;
+        if (key === attribute) citedPath = value;
     }
 
     // Only a citation with a path can become a link.
