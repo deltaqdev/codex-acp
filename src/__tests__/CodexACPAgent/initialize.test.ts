@@ -66,6 +66,7 @@ describe('CodexACPAgent - initialize', () => {
                 _meta: {
                     authStatus: {},
                     "sh.rexa/sessionRewind": {},
+                    "sh.rexa/sessionContext": {},
                 },
             },
             authMethods: getCodexAuthMethods(),

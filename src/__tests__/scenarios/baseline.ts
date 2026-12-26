@@ -1,4 +1,5 @@
 import {canonical, type RecordedMessage} from "./scenario-harness";
+import {SESSION_CONTEXT_CAPABILITY_KEY} from "../../SessionContext";
 import {SESSION_REWIND_CAPABILITY_KEY} from "../../SessionRewind";
 
 /**
@@ -142,7 +143,8 @@ const MCP_COMMAND = {
 /**
  * The feature changes of the compatibility rule that change the messages of the scenarios:
  * the `/mcp` command has a new description and an input hint.
- * Initialize also advertises text-only append system prompts, client-set titles and Rexa's session rewind.
+ * Initialize also advertises text-only append system prompts, client-set titles, and Rexa's session rewind and
+ * session context.
  * Only a command that equals the baseline `/mcp` command changes.
  */
 export function withFeatureChanges(messages: RecordedMessage[]): RecordedMessage[] {
@@ -155,7 +157,11 @@ export function withFeatureChanges(messages: RecordedMessage[]): RecordedMessage
             if (session) {
                 return {...message, params: {...params, agentCapabilities: {
                     ...capabilities, sessionCapabilities: {...session, systemPrompt: {}, title: {}},
-                    _meta: {...capabilities?.["_meta"] as Json | undefined, [SESSION_REWIND_CAPABILITY_KEY]: {}},
+                    _meta: {
+                        ...capabilities?.["_meta"] as Json | undefined,
+                        [SESSION_REWIND_CAPABILITY_KEY]: {},
+                        [SESSION_CONTEXT_CAPABILITY_KEY]: {},
+                    },
                 }}};
             }
         }

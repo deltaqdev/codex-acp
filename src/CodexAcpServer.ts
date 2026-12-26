@@ -200,6 +200,12 @@ import {
     type SessionRewindResponse,
     turnRunningError,
 } from "./SessionRewind";
+import {
+    readSessionContext,
+    SESSION_CONTEXT_CAPABILITY_KEY,
+    type SessionContextRequest,
+    type SessionContextResponse,
+} from "./SessionContext";
 import type {HooksListEntry} from "./app-server/v2/HooksListEntry";
 import {
     accountFromUpdated,
@@ -875,6 +881,7 @@ export class CodexAcpServer {
                     // never carries a payload, and the client never asks for one.
                     [AUTH_STATUS_META_KEY]: authStatusCapability(),
                     [SESSION_REWIND_CAPABILITY_KEY]: {},
+                    [SESSION_CONTEXT_CAPABILITY_KEY]: {},
                 },
             },
             authMethods: getCodexAuthMethods(_params.clientCapabilities),
@@ -933,6 +940,7 @@ export class CodexAcpServer {
                 },
                 _meta: {
                     [SESSION_REWIND_CAPABILITY_KEY]: {},
+                    [SESSION_CONTEXT_CAPABILITY_KEY]: {},
                 },
             },
             authMethods: getCodexAuthMethodsV2(clientCapabilities),
@@ -1001,6 +1009,15 @@ export class CodexAcpServer {
         const appServer = this.ensureAppServer();
         if (appServer) await appServer;
         return {trusted: await this.runWithProcessCheck(() => trustCodexHooks(this.codexAcpClient.appServerClient, cwd, hooks))};
+    }
+
+    /** `_sh.rexa/session/context`, see `SessionContext.ts`. */
+    async sessionContext(params: SessionContextRequest): Promise<SessionContextResponse> {
+        const sessionState = this.getSessionState(params.sessionId);
+        if (this.providerUpdate !== null) await this.waitForProviderUpdate();
+        const appServer = this.ensureAppServer();
+        if (appServer) await appServer;
+        return await this.runWithProcessCheck(() => readSessionContext(sessionState, this.codexAcpClient.appServerClient));
     }
 
     /** `_sh.rexa/session/rewind`, see `SessionRewind.ts`. */
