@@ -206,6 +206,7 @@ import {
     type SessionContextRequest,
     type SessionContextResponse,
 } from "./SessionContext";
+import {clientTakesFileChanges, requestedPromptId, ToolFileChanges} from "./ToolFileChanges";
 import type {HooksListEntry} from "./app-server/v2/HooksListEntry";
 import {
     accountFromUpdated,
@@ -324,6 +325,8 @@ export interface SessionState extends SessionIndexTitleState {
     openToolCalls: CodexSessionToolCalls;
     /** A rewind reloads the thread: its own notifications meanwhile are not the client's, see `SessionRewind.ts`. */
     reloadingForRewind?: boolean;
+    /** Set from the first prompt of a client that takes the files of each tool call. */
+    fileChanges?: ToolFileChanges;
     /** The context usage Codex reported per turn, which a rewind restores for the turn it keeps. */
     turnTokenUsage?: Map<string, ThreadTokenUsage>;
 }
@@ -3191,6 +3194,8 @@ export class CodexAcpServer {
         if (turnId) {
             const injected = await this.injectSteerIntoActiveTurn(params, turnId, sessionState, clientUserMessageId);
             if (injected) {
+                const promptId = requestedPromptId(params._meta);
+                if (promptId !== undefined) sessionState.fileChanges?.promptStarted(promptId);
                 logger.log("Steering session injected", {sessionId: params.sessionId, turnId});
                 return {outcome: "injected"};
             }
@@ -4974,6 +4979,10 @@ export class CodexAcpServer {
         // Awaited only when a clear is sent, so a prompt with no held suggestion starts in the same tick.
         const clearing = sessionState.promptSuggestions?.clear();
         if (clearing) await clearing;
+        if (clientTakesFileChanges(this.clientCapabilities)) {
+            sessionState.fileChanges ??= new ToolFileChanges(params.sessionId, sessionState.cwd);
+            sessionState.fileChanges.promptStarted(requestedPromptId(params._meta));
+        }
         const agentFileChangeReportRequest = clientSupportsAgentFileChangeReports(this.clientCapabilities)
             ? parseAgentFileChangeReportRequest(params._meta)
             : null;

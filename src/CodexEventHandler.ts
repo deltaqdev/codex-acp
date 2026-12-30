@@ -71,6 +71,7 @@ import {StandardSubagentEventRouter} from "./subagents/StandardSubagentEventRout
 import type {SubagentState} from "./subagents/AcpSubagents";
 import {mergeRateLimitSnapshot} from "./RateLimitsMap";
 import {AGENT_FILE_CHANGE_REPORT_MAX_DIFF_BYTES} from "./AgentFileChangeReport";
+import {fileChangeMeta} from "./ToolFileChanges";
 import {createSessionNotice} from "./SessionNotice";
 import {isStaleAutomaticTitleEcho} from "./SessionIndexTitles";
 import {readableServiceErrorMessage} from "./ServiceErrorMessage";
@@ -436,6 +437,11 @@ export class CodexEventHandler {
         // Before subagent routing, which drops updates of ended children and of spawns that never materialized.
         if (notification.method === "turn/diff/updated" && notification.params.threadId !== this.sessionState.sessionId) {
             this.recordChildTurnDiff(notification.params);
+        }
+        const fileChange = this.sessionState.fileChanges
+            ?.observe(notification, this.sessionState.currentTurnId ?? this.latestRootTurnId);
+        if (fileChange) {
+            await this.session.update({sessionUpdate: "session_info_update", _meta: fileChangeMeta(fileChange)});
         }
         if (this.subagents instanceof StandardSubagentEventRouter && !await this.subagents.prepareNotification(notification)) {
             for (const event of this.subagents.takeBufferedNotifications()) await this.handleNotification(event);
